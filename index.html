@@ -94,7 +94,7 @@
   <div id="authView" class="auth-wrap hidden">
     <div class="auth-card">
       <h1>NodeSeek 私信归档库</h1>
-      <p>局域网私有服务，请输入归档访问 Token 登录（会话严格绑定当前端口 Origin，不跨端口共享 Cookie）。</p>
+      <p>自建私有归档服务，请输入访问 Token 登录（会话严格绑定当前 Origin，不签发跨端口 Cookie）。</p>
       <form id="loginForm">
         <input id="tokenInput" class="input" type="password" placeholder="输入 ARCHIVE_TOKEN" autocomplete="current-password" required />
         <div id="loginErr" class="err"></div>
@@ -140,7 +140,7 @@
         <div id="messagesPane" class="messages">
           <div class="empty">
             <h3>选择左侧会话查看完整聊天记录</h3>
-            <p>首次使用请点击右上角「一键安装油猴脚本」（通过一次性短效票据下载并自动预填 Token），安装后打开 NodeSeek 即可自动同步。</p>
+            <p>首次使用请点击右上角「一键安装油猴脚本」（通过 60 秒短效票据下载并自动预填 Token），安装后打开 NodeSeek 即可自动同步。</p>
           </div>
         </div>
       </main>
@@ -384,7 +384,7 @@
         const data = await api("/api/auth/download-ticket", { method: "POST" });
         window.open(data.url, "_blank", "noopener");
       } catch (err) {
-        window.alert(`生成一次性安装链接失败：${err.message || err}`);
+        window.alert(`生成安装链接失败：${err.message || err}`);
       }
     });
 

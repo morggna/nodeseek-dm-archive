@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         NodeSeek 私信全量自动归档与历史检索
 // @namespace    https://www.nodeseek.com/
-// @version      1.1.0
-// @description  自动增量同步 NodeSeek 全部私信到 Home 局域网归档库，在私信页通过封闭 Shadow DOM 嵌入完整历史搜索面板，支持手动输入 UID 一键回补被挤出前 10 的旧对话
-// @author       Home Archive
+// @version      1.1.1
+// @description  自动增量同步 NodeSeek 全部私信到自建归档库，在私信页通过封闭 Shadow DOM 嵌入完整历史搜索面板，支持手动输入 UID 一键回补被挤出前 10 的旧对话
+// @author       nodeseek-dm-archive
 // @match        https://www.nodeseek.com/*
 // @grant        GM_xmlhttpRequest
 // @grant        GM_getValue
@@ -26,7 +26,7 @@
   const RATE_LIMIT_COOLDOWN_MS = 15 * 60 * 1000;
   const UPLOAD_CHUNK_SIZE = 400;
 
-  // 以下两项通过 Home 服务端一次性授权下载自动预填，仅驻留在脚本私有闭包内，绝不写入页面 DOM
+  // 以下两项通过归档服务端短效授权下载自动预填，仅驻留在脚本私有闭包内，绝不写入页面 DOM
   const BUILTIN_API_BASE = "__ARCHIVE_API_BASE__";
   const BUILTIN_TOKEN = "__ARCHIVE_TOKEN__";
 
@@ -333,7 +333,7 @@
   function archiveRequest(method, path, body = null) {
     const cfg = getConfig();
     if (!cfg.apiBase) {
-      return Promise.reject(new Error("未配置 Home 归档服务地址"));
+      return Promise.reject(new Error("未配置归档服务地址"));
     }
     const headers = {
       Accept: "application/json",
@@ -358,7 +358,7 @@
             return;
           }
           if (resp.status === 403) {
-            reject(new Error("归档服务拒绝访问 (HTTP 403，请确认处于局域网内)"));
+            reject(new Error("归档服务拒绝访问 (HTTP 403，请检查反代或访问白名单策略)"));
             return;
           }
           let parsed = null;
@@ -379,7 +379,7 @@
           resolve(parsed);
         },
         onerror() {
-          reject(new Error(`无法连接归档服务 (${cfg.apiBase})，请确认处于家庭局域网`));
+          reject(new Error(`无法连接归档服务 (${cfg.apiBase})，请确认服务在线且网络可达`));
         },
         ontimeout() {
           reject(new Error(`连接归档服务超时 (${cfg.apiBase})`));
@@ -818,7 +818,7 @@
           <div class="actions">
             <button class="btn primary" id="syncNowBtn" type="button">立即同步</button>
             <button class="btn" id="backfillToggleBtn" type="button">按 UID 回补旧对话</button>
-            <a class="btn" href="${escapeHtml(cfg.apiBase)}" target="_blank" rel="noopener">局域网网页</a>
+            <a class="btn" href="${escapeHtml(cfg.apiBase)}" target="_blank" rel="noopener">归档网页</a>
             <button class="btn" id="closeBtn" type="button">关闭</button>
           </div>
         </div>
@@ -1140,7 +1140,7 @@
 
   function configureViaMenu() {
     const cfg = getConfig();
-    const nextBase = window.prompt("Home 归档服务地址：", cfg.apiBase);
+    const nextBase = window.prompt("归档服务地址（如 https://nsdm.example.com 或 http://192.168.1.100:8790）：", cfg.apiBase);
     if (nextBase === null) return;
     const nextToken = window.prompt("输入新的 ARCHIVE_TOKEN（留空则保持当前密钥不变）：", "");
     if (nextToken === null) return;
@@ -1190,7 +1190,7 @@
     GM_registerMenuCommand("打开完整私信归档面板", () => openArchiveModal());
     GM_registerMenuCommand("按 UID 回补旧对话", () => openArchiveModal({ openBackfill: true }));
     GM_registerMenuCommand("立即全量同步当前私信列表", () => syncAllFromList({ forceAllThreads: true, silent: false }));
-    GM_registerMenuCommand("打开 Home 局域网归档网页", () => {
+    GM_registerMenuCommand("打开归档网页面板", () => {
       const cfg = getConfig();
       window.open(cfg.apiBase, "_blank", "noopener");
     });

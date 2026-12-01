@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import ipaddress
 import json
 import os
 import re
@@ -27,6 +28,7 @@ USERSCRIPT_TEMPLATE_PATH = APP_DIR / "userscript" / "nodeseek-dm-archive.user.js
 MAX_BODY_BYTES = 5 * 1024 * 1024
 SESSION_TTL_SECONDS = 7 * 24 * 3600
 TICKET_TTL_SECONDS = 60
+TICKET_MAX_USES = 3
 LOGIN_WINDOW_SECONDS = 300
 LOGIN_MAX_FAILURES = 10
 
@@ -66,20 +68,25 @@ class LoginRateLimiter:
             self._failures.pop(ip, None)
 
 
-class OneTimeTickets:
-    """Single-use short-lived tickets for Tampermonkey .user.js one-click install."""
+class ShortLivedTickets:
+    """Short-lived download tickets for Tampermonkey .user.js one-click install.
 
-    def __init__(self, ttl_sec: int = TICKET_TTL_SECONDS) -> None:
+    Allows up to `max_uses` fetches within `ttl_sec` so browser navigation and
+    Tampermonkey's extension-side fetch do not race each other on public/CDN links.
+    """
+
+    def __init__(self, ttl_sec: int = TICKET_TTL_SECONDS, max_uses: int = TICKET_MAX_USES) -> None:
         self.ttl_sec = ttl_sec
+        self.max_uses = max_uses
         self._lock = threading.Lock()
-        self._tickets: Dict[str, float] = {}
+        self._tickets: Dict[str, Tuple[float, int]] = {}
 
     def issue(self) -> str:
         now = time.monotonic()
         ticket = secrets.token_urlsafe(24)
         with self._lock:
-            self._tickets = {k: exp for k, exp in self._tickets.items() if exp > now}
-            self._tickets[ticket] = now + self.ttl_sec
+            self._tickets = {k: v for k, v in self._tickets.items() if v[0] > now and v[1] > 0}
+            self._tickets[ticket] = (now + self.ttl_sec, self.max_uses)
         return ticket
 
     def consume(self, ticket: str) -> bool:
@@ -87,9 +94,16 @@ class OneTimeTickets:
             return False
         now = time.monotonic()
         with self._lock:
-            exp = self._tickets.pop(ticket, None)
-            self._tickets = {k: e for k, e in self._tickets.items() if e > now}
-        return exp is not None and exp > now
+            self._tickets = {k: v for k, v in self._tickets.items() if v[0] > now and v[1] > 0}
+            entry = self._tickets.get(ticket)
+            if entry is None:
+                return False
+            exp, remaining = entry
+            if remaining <= 1:
+                self._tickets.pop(ticket, None)
+            else:
+                self._tickets[ticket] = (exp, remaining - 1)
+            return True
 
 
 class ArchiveApp:
@@ -111,7 +125,7 @@ class ArchiveApp:
         self.index_html_path = index_html_path
         self.userscript_template_path = userscript_template_path
         self.rate_limiter = LoginRateLimiter()
-        self.tickets = OneTimeTickets()
+        self.tickets = ShortLivedTickets()
 
     def verify_master_token(self, candidate: str) -> bool:
         if not candidate:
@@ -172,7 +186,13 @@ def make_handler(app: ArchiveApp):
 
         def client_ip(self) -> str:
             peer = self.client_address[0] if self.client_address else ""
-            if peer in ("127.0.0.1", "::1"):
+            is_trusted_proxy = False
+            try:
+                addr = ipaddress.ip_address(peer)
+                is_trusted_proxy = addr.is_loopback or addr.is_private
+            except ValueError:
+                pass
+            if is_trusted_proxy:
                 xff = self.headers.get("X-Forwarded-For", "").strip()
                 if xff:
                     return xff.split(",")[0].strip()

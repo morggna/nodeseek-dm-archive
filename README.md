@@ -28,7 +28,7 @@ NodeSeek 全站启用了 Cloudflare `cf-mitigated: challenge` 防护，纯服务
    - 对于安装脚本前已被挤出私信列表的旧联系人，只要记得对方 UID（或有对方主页 `/space/<uid>`、私信链接 `to=<uid>`），支持批量粘贴一键按 `1.5s` 间隔拉取归档。
 4. **独立 Web 查看器与数据导出**
    - 内置单文件暗色 Web 检索界面，支持多账号切换、联系人备注管理、一键导出全部或单人对话为 **Markdown / JSON**。
-   - 登录后点击 **「一键安装油猴脚本」**，服务端通过 60 秒一次性票据动态预填 `ARCHIVE_PUBLIC_URL`、`@connect` 主机名与 `ARCHIVE_TOKEN`，Tampermonkey 直接弹出安装确认，代码模板本身零明文密钥。
+   - 登录后点击 **「一键安装油猴脚本」**，服务端通过 60 秒短效票据（最多允许 3 次读取以兼容浏览器与油猴双请求）动态预填 `ARCHIVE_PUBLIC_URL`、`@connect` 主机名与 `ARCHIVE_TOKEN`，Tampermonkey 直接弹出安装确认，代码模板本身零明文密钥。
 5. **安全设计**
    - 零第三方依赖（纯 Python 3.10+ 标准库 + SQLite WAL）。
    - Web 端使用 Origin 隔离的 `sessionStorage` + HMAC-SHA256 Bearer 会话令牌（不签发跨端口 Cookie），带登录失败频控、导出响应头白名单校验、服务日志自动剔除 `?q=` 查询串。
@@ -62,6 +62,8 @@ python3 server.py
 ```
 
 生产环境常驻运行请参考 [deploy/nodeseek-dm-archive.service.example](deploy/nodeseek-dm-archive.service.example) 和 [deploy/Caddyfile.example](deploy/Caddyfile.example)。
+
+> **公网 VPS 部署提示**：请配合独立域名或子域名启用 HTTPS 反代（例如 `https://nsdm.example.com`，见 `deploy/Caddyfile.example` 方式 B），并将 `ARCHIVE_PUBLIC_URL` 设为该完整域名；当前不支持挂载在 `/subpath` 子路径下。
 
 ### 方式二：Docker Compose
 

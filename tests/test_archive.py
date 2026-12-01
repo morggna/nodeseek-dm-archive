@@ -390,20 +390,21 @@ class ArchiveServerHTTPTest(unittest.TestCase):
             self.assertIn("nodeseek-dm-ns-all-", disp)
             self.assertNotIn("evil", disp)
 
-            # One-time ticket works once and fails on replay
+            # Short-lived ticket allows up to 3 reads (handles browser + Tampermonkey double-fetch) then rejects 4th
             st, _, raw = self._req("POST", "/api/auth/download-ticket", headers=bearer_hdr)
             self.assertEqual(st, 200)
             ticket_url = json.loads(raw)["url"]
 
-            st, _, script_raw = self._req("GET", ticket_url)
-            self.assertEqual(st, 200)
-            script_text = script_raw.decode("utf-8")
-            self.assertIn(self.token, script_text)
-            self.assertNotIn("__ARCHIVE_", script_text)
-            self.assertIn("// @connect      198.51.100.10", script_text)
-            self.assertIn('attachShadow({ mode: "closed" })', script_text)
+            for _ in range(3):
+                st, _, script_raw = self._req("GET", ticket_url)
+                self.assertEqual(st, 200)
+                script_text = script_raw.decode("utf-8")
+                self.assertIn(self.token, script_text)
+                self.assertNotIn("__ARCHIVE_", script_text)
+                self.assertIn("// @connect      198.51.100.10", script_text)
+                self.assertIn('attachShadow({ mode: "closed" })', script_text)
 
-            # Replay of one-time ticket is rejected
+            # 4th attempt is rejected
             st, _, _ = self._req("GET", ticket_url)
             self.assertEqual(st, 401)
 
