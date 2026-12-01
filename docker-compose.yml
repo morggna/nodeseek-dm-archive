@@ -1,0 +1,15 @@
+services:
+  nodeseek-dm-archive:
+    build: .
+    container_name: nodeseek-dm-archive
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      ARCHIVE_BIND_HOST: 0.0.0.0
+      ARCHIVE_BIND_PORT: 18790
+      ARCHIVE_DB_PATH: /app/data/nodeseek_dm.sqlite3
+    ports:
+      - "127.0.0.1:8790:18790"
+    volumes:
+      - ./data:/app/data

@@ -1,0 +1,17 @@
+# Local secrets and runtime database
+secrets/
+data/
+.env
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+
+# Personal local logs / agent notes
+.claude/
+PROJECT_LOG.md
+
+# Python / OS artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.DS_Store

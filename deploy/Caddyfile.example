@@ -1,0 +1,12 @@
+# 方式 A：局域网 HTTP 仅放行内网网段
+http://192.168.1.100:8790 {
+	bind 192.168.1.100
+	@not_lan not remote_ip 192.168.1.0/24 127.0.0.1
+	respond @not_lan "Forbidden" 403
+	reverse_proxy http://127.0.0.1:18790
+}
+
+# 方式 B：自有域名 HTTPS（适合多设备跨网络同步，Caddy 自动申请证书）
+# nsdm.example.com {
+# 	reverse_proxy http://127.0.0.1:18790
+# }
